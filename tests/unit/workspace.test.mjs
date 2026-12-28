@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildRelationshipIndex, colorText, memberInitials, normalizeCatalogName, normalizeColor, normalizeComment } from "../../src/lib/domain/workspace.ts";
+import { filterTasks } from "../../src/lib/domain/tasks.ts";
+import { describeActivity, formatActivityTime } from "../../src/lib/domain/activity.ts";
+
+const member = (id, name, user_id = "guest-a") => ({ id, name, user_id, avatar_color: "#4969CE" });
+const label = (id, name, user_id = "guest-a") => ({ id, name, user_id, color: "#23847D" });
+const task = (id, title, priority = "normal") => ({ id, title, priority });
+const members = [member("m2", "Jamie Park"), member("m1", "Alex Morgan"), member("foreign", "Other guest", "guest-b")];
+const labels = [label("l1", "Design"), label("l2", "Review"), label("foreign", "Private", "guest-b")];
+const assignments = [
+  { task_id: "a", member_id: "m2", user_id: "guest-a" },
+  { task_id: "a", member_id: "m1", user_id: "guest-a" },
+  { task_id: "a", member_id: "foreign", user_id: "guest-a" },
+  { task_id: "b", member_id: "m2", user_id: "guest-a" },
+  { task_id: "c", member_id: "missing", user_id: "guest-a" },
+];
+const taskLabels = [
+  { task_id: "a", label_id: "l1", user_id: "guest-a" },
+  { task_id: "a", label_id: "l2", user_id: "guest-a" },
+  { task_id: "b", label_id: "l2", user_id: "guest-a" },
+  { task_id: "c", label_id: "foreign", user_id: "guest-a" },
+];
+
+test("catalog names and colors are normalized and validated", () => {
+  assert.equal(normalizeCatalogName("  Design ", 40), "Design");
+  assert.equal(normalizeColor("#aabbcc"), "#AABBCC");
+  for (const invalid of ["", "   ", "x".repeat(41)]) assert.throws(() => normalizeCatalogName(invalid, 40));
+  for (const invalid of ["red", "#fff", "#xyzxyz", "#00000000"]) assert.throws(() => normalizeColor(invalid));
+});
+
+test("avatar initials and contrast work for single and multiple words", () => {
+  assert.equal(memberInitials("Alex Morgan"), "AM");
+  assert.equal(memberInitials("Alex Morgan (test)"), "AM");
+  assert.equal(memberInitials("  Jamie  "), "JA");
+  assert.equal(memberInitials(""), "?");
+  assert.equal(colorText("#FFFFFF"), "#111827");
+  assert.equal(colorText("#000000"), "#FFFFFF");
+});
+
+test("relationship index groups, sorts and ignores missing or mismatched owner rows", () => {
+  const index = buildRelationshipIndex(members, labels, assignments, taskLabels);
+  assert.deepEqual(index.get("a").assignees.map((row) => row.id), ["m1", "m2"]);
+  assert.deepEqual(index.get("a").labels.map((row) => row.id), ["l1", "l2"]);
+  assert.equal(index.get("b").assignees.length, 1);
+  assert.equal(index.has("c"), false);
+});
+
+test("title, priority, assignee and label filters use AND semantics", () => {
+  const index = buildRelationshipIndex(members, labels, assignments, taskLabels);
+  const tasks = [task("a", "Design onboarding", "high"), task("b", "Design review"), task("c", "Research")];
+  assert.deepEqual(filterTasks(tasks, { search: "DESIGN", priority: "high", assignee: "m2", label: "l1" }, index).map((row) => row.id), ["a"]);
+  assert.deepEqual(filterTasks(tasks, { search: "", priority: "all", assignee: "m1", label: "l2" }, index).map((row) => row.id), ["a"]);
+  assert.deepEqual(filterTasks(tasks, { search: "", priority: "normal", assignee: "m1", label: "l2" }, index), []);
+  assert.deepEqual(filterTasks(tasks, { search: "", priority: "all", assignee: "unassigned", label: "unlabeled" }, index).map((row) => row.id), ["c"]);
+});
+
+test("comments trim whitespace and reject empty or too-long inputs", () => {
+  assert.equal(normalizeComment("  Ready for review.  "), "Ready for review.");
+  assert.equal(normalizeComment("a".repeat(2000)).length, 2000);
+  assert.throws(() => normalizeComment(" "));
+  assert.throws(() => normalizeComment("a".repeat(2001)));
+});
+
+test("activity descriptions match the server trigger payloads", () => {
+  assert.deepEqual(describeActivity({ event_type: "created", change_data: { title: "Task" } }), { title: "Task created", detail: "Task" });
+  assert.deepEqual(describeActivity({ event_type: "status_changed", change_data: { from: "todo", to: "in_review" } }), { title: "Changed status", detail: "To Do → In Review" });
+  assert.deepEqual(describeActivity({ event_type: "task_updated", change_data: { title: { from: "Old", to: "New" }, priority: { from: "normal", to: "high" } } }), { title: "Updated task details", detail: "Changed title, priority" });
+  assert.deepEqual(describeActivity({ event_type: "assignee_added", change_data: { name: "Alex" } }), { title: "Assigned team member", detail: "Alex" });
+  assert.deepEqual(describeActivity({ event_type: "assignee_removed", change_data: { name: null } }), { title: "Removed assignee", detail: "Team member" });
+  assert.deepEqual(describeActivity({ event_type: "label_added", change_data: { name: "Design" } }), { title: "Added label", detail: "Design" });
+  assert.deepEqual(describeActivity({ event_type: "label_removed", change_data: { name: "Design" } }), { title: "Removed label", detail: "Design" });
+  assert.equal(formatActivityTime("invalid"), "Unknown time");
+});
