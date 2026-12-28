@@ -165,7 +165,7 @@ body {
 }
 
 @media (max-width: 1279px) {
-  .board-scroller {
+  .board-scroller:not([data-dragging="true"]) {
     scroll-snap-type: x proximity;
   }
 }

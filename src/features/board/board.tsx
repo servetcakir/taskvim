@@ -138,8 +138,8 @@ export function Board({ userId, profile }: { userId: string; profile: GuestProfi
       <nav aria-label="Jump to a board column" className="mb-3 flex gap-1 overflow-x-auto rounded-lg sm:gap-2 xl:hidden">
         {taskStatuses.map((status) => <button key={status} type="button" aria-label={`Jump to ${statusDetails[status].label}`} onClick={() => jumpToColumn(status)} className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-muted transition-colors hover:bg-raised hover:text-ink"><span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: statusDetails[status].color }} />{statusDetails[status].label}</button>)}
       </nav>
-      <DndContext sensors={sensors} accessibility={{ announcements: boardDragAnnouncements, screenReaderInstructions: boardDragInstructions }} collisionDetection={rectIntersection} onDragStart={dragStart} onDragCancel={() => setActiveId(null)} onDragEnd={dragEnd}>
-        <div ref={boardScroller} className="board-scroller min-w-0 overflow-x-auto pb-3">
+      <DndContext sensors={sensors} accessibility={{ announcements: boardDragAnnouncements, screenReaderInstructions: boardDragInstructions }} collisionDetection={rectIntersection} autoScroll={{ interval: 16, canScroll: (element) => element === boardScroller.current }} onDragStart={dragStart} onDragCancel={() => setActiveId(null)} onDragEnd={dragEnd}>
+        <div ref={boardScroller} data-dragging={activeId !== null} className="board-scroller min-w-0 overflow-x-auto pb-3">
           <div className="board-grid grid min-h-[420px] items-stretch gap-3.5">
             {taskStatuses.map((status) => <KanbanColumn key={status} status={status} tasks={filteredGroups[status]} totalCount={groups[status].length} today={today} pendingIds={board.pendingIds} relationships={relationships} filtered={filtered} onAdd={openNew} onOpen={(task) => setEditor({ mode: "edit", task })} />)}
           </div>
