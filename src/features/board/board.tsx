@@ -10,6 +10,7 @@ import { buildRelationshipIndex, emptyRelationships } from "@/lib/domain/workspa
 import { StyledSelect } from "@/components/ui/styled-select";
 import { MemberAvatar } from "@/components/ui/member-avatar";
 import { TaskEditor } from "@/features/tasks/task-editor";
+import { DeleteTaskDialog } from "@/features/tasks/delete-task-dialog";
 import type { GuestProfile } from "@/lib/domain/guest-profile";
 import type { Task, TaskPriority, TaskStatus } from "@/types/database";
 import { KanbanColumn } from "./kanban-column";
@@ -24,8 +25,11 @@ const priorityColors = { low: "text-slate-500", normal: "text-accent", high: "te
 
 export function Board({ userId, profile }: { userId: string; profile: GuestProfile }) {
   const boardScroller = useRef<HTMLDivElement>(null);
+  const newTaskButton = useRef<HTMLButtonElement>(null);
   const board = useTaskBoard(userId);
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
+  const [deletionNotice, setDeletionNotice] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [priority, setPriority] = useState<TaskPriority | "all">("all");
@@ -92,7 +96,7 @@ export function Board({ userId, profile }: { userId: string; profile: GuestProfi
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setCatalog("team")} className="secondary-button"><UsersRound size={16} />Team</button>
           <button type="button" onClick={() => setCatalog("labels")} className="secondary-button"><Tags size={16} />Labels</button>
-          <button type="button" onClick={() => openNew()} className={primaryButton}><Plus size={18} />New task</button>
+          <button ref={newTaskButton} type="button" onClick={() => openNew()} className={primaryButton}><Plus size={18} />New task</button>
         </div>
       </section>
       <section aria-label="Board statistics" className="mt-6 grid w-full grid-cols-3 divide-x divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_3px_rgba(32,38,49,0.025)] sm:max-w-xl">
@@ -126,12 +130,19 @@ export function Board({ userId, profile }: { userId: string; profile: GuestProfi
       <DndContext sensors={sensors} accessibility={{ announcements: boardDragAnnouncements, screenReaderInstructions: boardDragInstructions }} collisionDetection={rectIntersection} onDragStart={dragStart} onDragCancel={() => setActiveId(null)} onDragEnd={dragEnd}>
         <div ref={boardScroller} className="board-scroller min-w-0 overflow-x-auto pb-3">
           <div className="board-grid grid min-h-[420px] items-stretch gap-3.5">
-            {taskStatuses.map((status) => <KanbanColumn key={status} status={status} tasks={filteredGroups[status]} totalCount={groups[status].length} today={today} pendingIds={board.pendingIds} relationships={relationships} filtered={filtered} onAdd={openNew} onOpen={(task) => setEditor({ mode: "edit", task })} />)}
+            {taskStatuses.map((status) => <KanbanColumn key={status} status={status} tasks={filteredGroups[status]} totalCount={groups[status].length} today={today} pendingIds={board.pendingIds} relationships={relationships} filtered={filtered} onAdd={openNew} onOpen={(task) => setEditor({ mode: "edit", task })} onDelete={(task) => { setDeletionNotice(""); setDeleteTarget(task); }} />)}
           </div>
         </div>
         <DragOverlay dropAnimation={null}>{activeTask && <div className="cursor-grabbing rounded-xl border border-accent/40 bg-surface p-3.5 shadow-lg"><TaskCardContent task={activeTask} today={today} relationships={relationships.get(activeTask.id) ?? emptyRelationships} /></div>}</DragOverlay>
       </DndContext>
       <div className="mt-3 text-[11px] leading-5 text-muted">Guest access is tied to this browser. Clearing site data may remove access to your workspace.</div>
+      <span role="status" className="sr-only">{deletionNotice}</span>
+      {deleteTarget && <DeleteTaskDialog key={deleteTarget.id} task={deleteTarget} onCancel={() => setDeleteTarget(null)} onDelete={async () => {
+        await board.remove(deleteTarget.id);
+        setDeleteTarget(null);
+        setDeletionNotice(`Task deleted: ${deleteTarget.title}`);
+        window.requestAnimationFrame(() => newTaskButton.current?.focus({ preventScroll: true }));
+      }} />}
       {editor && <TaskEditor key={editor.mode === "create" ? `new-${editor.status}` : editor.task.id} mode={editor.mode} initial={editor.mode === "create" ? emptyTaskDraft(editor.status) : toTaskDraft(editor.task)} onClose={() => setEditor(null)} onSave={editor.mode === "create" ? board.create : (draft) => board.edit(editor.task, draft)} details={editor.mode === "edit" ? {
         userId,
         profile,

@@ -1,4 +1,4 @@
-import type { Label, TaskAssignee, TaskLabel, TeamMember } from "@/types/database";
+import type { Label, Task, TaskAssignee, TaskLabel, TeamMember } from "@/types/database";
 
 export const identityColors = [
   { name: "Indigo", value: "#4969CE" },
@@ -14,6 +14,23 @@ export const identityColors = [
 export type TaskRelationships = { assignees: TeamMember[]; labels: Label[] };
 export type RelationshipIndex = ReadonlyMap<string, TaskRelationships>;
 export const emptyRelationships: TaskRelationships = { assignees: [], labels: [] };
+
+export type WorkspaceData = {
+  tasks: Task[];
+  members: TeamMember[];
+  labels: Label[];
+  assigneeLinks: TaskAssignee[];
+  labelLinks: TaskLabel[];
+};
+
+export function removeTaskFromWorkspace(workspace: WorkspaceData, taskId: string): WorkspaceData {
+  return {
+    ...workspace,
+    tasks: workspace.tasks.filter((task) => task.id !== taskId),
+    assigneeLinks: workspace.assigneeLinks.filter((link) => link.task_id !== taskId),
+    labelLinks: workspace.labelLinks.filter((link) => link.task_id !== taskId),
+  };
+}
 
 export function normalizeCatalogName(name: string, maxLength: number) {
   const normalized = name.trim();

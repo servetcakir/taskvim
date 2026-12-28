@@ -173,7 +173,30 @@ try {
   await expectDenied(a.supabase.from("task_activity").update({ event_type: "created" }).eq("task_id", aFixture.task.id), "Direct activity update");
   await expectDenied(a.supabase.from("task_activity").delete().eq("task_id", aFixture.task.id), "Direct activity deletion");
 
-  console.log("Guest isolation, owner constraints, unauthenticated access and activity integrity checks passed.");
+  const survivingTask = await insert(a.supabase, "tasks", { title: "Surviving task" });
+  await insert(a.supabase, "task_assignees", { task_id: survivingTask.id, member_id: aFixture.member.id });
+  await insert(a.supabase, "task_labels", { task_id: survivingTask.id, label_id: aFixture.label.id });
+  await insert(a.supabase, "comments", { task_id: survivingTask.id, body: "Surviving comment" });
+
+  const { data: deletedTask, error: deleteError } = await a.supabase
+    .from("tasks").delete().eq("id", aFixture.task.id).eq("user_id", a.userId).select("id").single();
+  assert.ifError(deleteError);
+  assert.equal(deletedTask.id, aFixture.task.id);
+
+  for (const table of ["tasks", "task_assignees", "task_labels", "comments", "task_activity"]) {
+    const taskColumn = table === "tasks" ? "id" : "task_id";
+    const { data: deletedRows, error: deletedRowsError } = await a.supabase.from(table).select("*").eq(taskColumn, aFixture.task.id);
+    assert.ifError(deletedRowsError);
+    assert.deepEqual(deletedRows, [], `${table}: deleted task rows remain.`);
+    const { data: survivingRows, error: survivingRowsError } = await a.supabase.from(table).select("*").eq(taskColumn, survivingTask.id);
+    assert.ifError(survivingRowsError);
+    assert.ok(survivingRows.length > 0, `${table}: unrelated task rows were removed.`);
+  }
+
+  assert.deepEqual(await selectOwned(a.supabase, "team_members", a.userId), [aFixture.member]);
+  assert.deepEqual(await selectOwned(a.supabase, "labels", a.userId), [aFixture.label]);
+
+  console.log("Guest isolation, owner constraints, unauthenticated access, activity integrity and task deletion cascade checks passed.");
 } finally {
   for (const guest of guests) {
     for (const table of ["tasks", "team_members", "labels"]) {

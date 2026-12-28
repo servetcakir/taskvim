@@ -7,6 +7,7 @@ import { AvatarStack } from "@/components/ui/member-avatar";
 import { LabelChip } from "@/components/ui/label-chip";
 import type { TaskRelationships } from "@/lib/domain/workspace";
 import type { Task } from "@/types/database";
+import { TaskActions } from "./task-actions";
 
 const priorityStyle = {
   low: { icon: ArrowDown, className: "text-slate-500 bg-slate-100" },
@@ -40,7 +41,7 @@ export function TaskCardContent({ task, today, relationships }: { task: Task; to
   );
 }
 
-export function TaskCard({ task, today, pending, onOpen, relationships }: { task: Task; today: Date; pending: boolean; relationships: TaskRelationships; onOpen: () => void }) {
+export function TaskCard({ task, today, pending, onOpen, onDelete, relationships }: { task: Task; today: Date; pending: boolean; relationships: TaskRelationships; onOpen: () => void; onDelete: () => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { status: task.status, title: task.title }, disabled: pending });
 
   return (
@@ -49,7 +50,10 @@ export function TaskCard({ task, today, pending, onOpen, relationships }: { task
       {pending ? (
         <div aria-label="Saving task" className="mr-2 mt-3.5 p-1 text-muted"><LoaderCircle size={15} className="animate-spin" /></div>
       ) : (
-        <button {...attributes} {...listeners} type="button" aria-label={`Move task: ${task.title}`} title="Drag to move task" className="mr-2 mt-3 touch-none cursor-grab rounded-md p-1.5 text-slate-400 transition-colors hover:bg-accent/10 hover:text-accent active:cursor-grabbing"><GripVertical size={15} /></button>
+        <div className="mr-2 mt-2.5 flex flex-col items-center gap-0.5">
+          <TaskActions title={task.title} onDelete={onDelete} />
+          <button {...attributes} {...listeners} type="button" aria-label={`Move task: ${task.title}`} title="Drag to move task" className="touch-none cursor-grab rounded-md p-1.5 text-slate-400 transition-colors hover:bg-accent/10 hover:text-accent active:cursor-grabbing"><GripVertical size={15} /></button>
+        </div>
       )}
     </article>
   );

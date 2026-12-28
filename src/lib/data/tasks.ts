@@ -36,3 +36,9 @@ export async function moveTask(userId: string, taskId: string, status: TaskStatu
   if (error) throw error;
   return data;
 }
+
+export async function deleteTask(userId: string, taskId: string): Promise<void> {
+  const { error } = await getSupabaseClient().from("tasks")
+    .delete().eq("id", taskId).eq("user_id", userId).select("id").single();
+  if (error) throw error;
+}

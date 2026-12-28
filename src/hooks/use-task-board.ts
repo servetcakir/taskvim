@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createTask, moveTask, updateTask } from "@/lib/data/tasks";
-import { addAssignee, addTaskLabel, createLabel, createMember, loadWorkspace, removeAssignee, removeTaskLabel, type WorkspaceData } from "@/lib/data/workspace";
+import { createTask, deleteTask, moveTask, updateTask } from "@/lib/data/tasks";
+import { addAssignee, addTaskLabel, createLabel, createMember, loadWorkspace, removeAssignee, removeTaskLabel } from "@/lib/data/workspace";
 import { persistOptimisticMove, replaceTask, type TaskDraft } from "@/lib/domain/tasks";
+import { removeTaskFromWorkspace, type WorkspaceData } from "@/lib/domain/workspace";
 import type { Task, TaskStatus } from "@/types/database";
 
 type BoardState = { status: "loading" } | { status: "error" } | ({ status: "ready" } & WorkspaceData);
@@ -95,6 +96,19 @@ export function useTaskBoard(userId: string) {
     }
   }
 
+  async function remove(taskId: string) {
+    if (!lock(taskId)) throw new Error("This task is already being updated.");
+    try {
+      await deleteTask(userId, taskId);
+      changeWorkspace((data) => removeTaskFromWorkspace(data, taskId));
+      setMoveFailure((failure) => failure?.taskId === taskId ? null : failure);
+    } catch {
+      throw new Error("Could not delete the task. Try again or refresh your board.");
+    } finally {
+      unlock(taskId);
+    }
+  }
+
   async function addMember(name: string, color: string) {
     const member = await createMember(name, color);
     changeWorkspace((data) => ({ ...data, members: [...data.members, member].sort((a, b) => a.name.localeCompare(b.name)) }));
@@ -150,6 +164,7 @@ export function useTaskBoard(userId: string) {
     create,
     edit,
     move,
+    remove,
     addMember,
     addLabel,
     toggleAssignee,

@@ -1,16 +1,8 @@
-import { normalizeCatalogName, normalizeColor } from "@/lib/domain/workspace";
+import { normalizeCatalogName, normalizeColor, type WorkspaceData } from "@/lib/domain/workspace";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import type { Label, Task, TaskAssignee, TaskLabel, TeamMember } from "@/types/database";
+import type { Label, TaskAssignee, TaskLabel, TeamMember } from "@/types/database";
 import { readAllPages } from "./pagination";
 import { listTasks } from "./tasks";
-
-export type WorkspaceData = {
-  tasks: Task[];
-  members: TeamMember[];
-  labels: Label[];
-  assigneeLinks: TaskAssignee[];
-  labelLinks: TaskLabel[];
-};
 
 export async function loadWorkspace(userId: string): Promise<WorkspaceData> {
   const client = getSupabaseClient();

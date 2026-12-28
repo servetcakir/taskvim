@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildRelationshipIndex, colorText, memberInitials, normalizeCatalogName, normalizeColor, normalizeComment } from "../../src/lib/domain/workspace.ts";
-import { filterTasks } from "../../src/lib/domain/tasks.ts";
+import { buildRelationshipIndex, colorText, memberInitials, normalizeCatalogName, normalizeColor, normalizeComment, removeTaskFromWorkspace } from "../../src/lib/domain/workspace.ts";
+import { filterTasks, summarizeTasks } from "../../src/lib/domain/tasks.ts";
 import { describeActivity, formatActivityTime } from "../../src/lib/domain/activity.ts";
 
 const member = (id, name, user_id = "guest-a") => ({ id, name, user_id, avatar_color: "#4969CE" });
@@ -54,6 +54,30 @@ test("title, priority, assignee and label filters use AND semantics", () => {
   assert.deepEqual(filterTasks(tasks, { search: "", priority: "all", assignee: "m1", label: "l2" }, index).map((row) => row.id), ["a"]);
   assert.deepEqual(filterTasks(tasks, { search: "", priority: "normal", assignee: "m1", label: "l2" }, index), []);
   assert.deepEqual(filterTasks(tasks, { search: "", priority: "all", assignee: "unassigned", label: "unlabeled" }, index).map((row) => row.id), ["c"]);
+});
+
+test("removing a task clears only its links and updates derived board counts", () => {
+  const workspace = {
+    tasks: [
+      { ...task("a", "Completed task"), status: "done", due_date: null },
+      { ...task("b", "Other task"), status: "todo", due_date: "2026-12-01" },
+    ],
+    members,
+    labels,
+    assigneeLinks: assignments.filter((link) => link.task_id !== "c"),
+    labelLinks: taskLabels.filter((link) => link.task_id !== "c"),
+  };
+  const updated = removeTaskFromWorkspace(workspace, "a");
+  assert.deepEqual(updated.tasks.map((row) => row.id), ["b"]);
+  assert.deepEqual(updated.assigneeLinks, workspace.assigneeLinks.filter((link) => link.task_id === "b"));
+  assert.deepEqual(updated.labelLinks, workspace.labelLinks.filter((link) => link.task_id === "b"));
+  assert.equal(updated.members, members);
+  assert.equal(updated.labels, labels);
+  assert.equal(workspace.tasks.length, 2);
+  assert.equal(workspace.assigneeLinks.length, 4);
+  assert.equal(workspace.labelLinks.length, 3);
+  assert.deepEqual(summarizeTasks(updated.tasks, new Date(2026, 11, 28)), { total: 1, completed: 0, overdue: 1 });
+  assert.deepEqual(removeTaskFromWorkspace(updated, "a"), updated);
 });
 
 test("comments trim whitespace and reject empty or too-long inputs", () => {
