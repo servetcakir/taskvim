@@ -2,12 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createTask, deleteTask, moveTask, updateTask } from "@/lib/data/tasks";
-import { addAssignee, addTaskLabel, createLabel, createMember, loadWorkspace, removeAssignee, removeTaskLabel } from "@/lib/data/workspace";
+import { addAssignee, addTaskLabel, createLabel, createMember, deleteLabel, deleteMember, loadWorkspace, removeAssignee, removeTaskLabel, updateLabel, updateMember } from "@/lib/data/workspace";
+import { createSampleBoard } from "@/lib/data/sample-board";
 import { persistOptimisticMove, replaceTask, type TaskDraft } from "@/lib/domain/tasks";
-import { removeTaskFromWorkspace, type WorkspaceData } from "@/lib/domain/workspace";
+import { removeLabelFromWorkspace, removeMemberFromWorkspace, removeTaskFromWorkspace, replaceInCatalog, type WorkspaceData } from "@/lib/domain/workspace";
 import type { Task, TaskStatus } from "@/types/database";
 
 type BoardState = { status: "loading" } | { status: "error" } | ({ status: "ready" } & WorkspaceData);
+function friendlyError(cause: unknown, message: string) {
+  return cause instanceof Error && !("code" in cause) ? cause : new Error(message);
+}
+
 type MoveFailure = { taskId: string; status: TaskStatus };
 
 export function useTaskBoard(userId: string) {
@@ -121,6 +126,40 @@ export function useTaskBoard(userId: string) {
     return label;
   }
 
+  async function editMember(memberId: string, name: string, color: string) {
+    const member = await updateMember(userId, memberId, name, color).catch((cause: unknown) => { throw friendlyError(cause, "Could not update the team member. Please try again."); });
+    changeWorkspace((data) => ({ ...data, members: replaceInCatalog(data.members, member) }));
+  }
+
+  async function editLabel(labelId: string, name: string, color: string) {
+    const label = await updateLabel(userId, labelId, name, color).catch((cause: unknown) => { throw friendlyError(cause, "Could not update the label. Please try again."); });
+    changeWorkspace((data) => ({ ...data, labels: replaceInCatalog(data.labels, label) }));
+  }
+
+  async function removeMember(memberId: string) {
+    await deleteMember(userId, memberId).catch((cause: unknown) => { throw friendlyError(cause, "Could not delete the team member. Please try again."); });
+    changeWorkspace((data) => removeMemberFromWorkspace(data, memberId));
+  }
+
+  async function removeLabel(labelId: string) {
+    await deleteLabel(userId, labelId).catch((cause: unknown) => { throw friendlyError(cause, "Could not delete the label. Please try again."); });
+    changeWorkspace((data) => removeLabelFromWorkspace(data, labelId));
+  }
+
+  async function loadSample() {
+    if (state.status !== "ready" || state.tasks.length || creating.current) return;
+    creating.current = true;
+    try {
+      await createSampleBoard(userId, state.members, state.labels);
+      const data = await loadWorkspace(userId);
+      changeWorkspace(() => data);
+    } catch {
+      throw new Error("Could not load the sample board. Please try again.");
+    } finally {
+      creating.current = false;
+    }
+  }
+
   async function toggleAssignee(taskId: string, memberId: string, selected: boolean) {
     if (!lock(taskId)) throw new Error("This task is already being updated.");
     try {
@@ -167,6 +206,11 @@ export function useTaskBoard(userId: string) {
     remove,
     addMember,
     addLabel,
+    editMember,
+    editLabel,
+    removeMember,
+    removeLabel,
+    loadSample,
     toggleAssignee,
     toggleLabel,
   };

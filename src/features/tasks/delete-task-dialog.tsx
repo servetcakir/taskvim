@@ -42,7 +42,7 @@ export function DeleteTaskDialog({ task, onDelete, onCancel }: {
       onCancel={(event) => { event.preventDefault(); if (!deletingRef.current) onCancel(); }}>
       <div className="max-h-[calc(100dvh-32px)] overflow-y-auto p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-danger"><Trash2 size={20} aria-hidden="true" /></div>
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-danger-soft text-danger"><Trash2 size={20} aria-hidden="true" /></div>
           <div className="min-w-0">
             <h2 id={titleId} className="text-lg font-semibold tracking-tight">Delete task?</h2>
             <div id={descriptionId} className="mt-1.5 space-y-2 text-sm leading-6 text-muted">
@@ -51,10 +51,10 @@ export function DeleteTaskDialog({ task, onDelete, onCancel }: {
             </div>
           </div>
         </div>
-        {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-danger"><AlertCircle size={16} className="mt-0.5 shrink-0" />{error}</p>}
+        {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger"><AlertCircle size={16} className="mt-0.5 shrink-0" />{error}</p>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button type="button" autoFocus disabled={deleting} onClick={onCancel} className="secondary-button">Cancel</button>
-          <button type="button" disabled={deleting} onClick={() => void confirm()} className="primary-button !bg-danger hover:!bg-red-700">
+          <button type="button" disabled={deleting} onClick={() => void confirm()} className="primary-button !bg-danger-fill hover:!bg-danger-hover">
             {deleting ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}{deleting ? "Deleting…" : "Delete task"}
           </button>
         </div>

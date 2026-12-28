@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildRelationshipIndex, colorText, memberInitials, normalizeCatalogName, normalizeColor, normalizeComment, removeTaskFromWorkspace } from "../../src/lib/domain/workspace.ts";
+import { buildRelationshipIndex, colorText, countTasksByCatalogItem, memberInitials, normalizeCatalogName, normalizeColor, normalizeComment, removeLabelFromWorkspace, removeMemberFromWorkspace, removeTaskFromWorkspace, replaceInCatalog } from "../../src/lib/domain/workspace.ts";
 import { filterTasks, summarizeTasks } from "../../src/lib/domain/tasks.ts";
-import { describeActivity, formatActivityTime } from "../../src/lib/domain/activity.ts";
+import { describeActivity, formatActivityTime, formatRelativeTime } from "../../src/lib/domain/activity.ts";
 
 const member = (id, name, user_id = "guest-a") => ({ id, name, user_id, avatar_color: "#4969CE" });
 const label = (id, name, user_id = "guest-a") => ({ id, name, user_id, color: "#23847D" });
@@ -96,4 +96,35 @@ test("activity descriptions match the server trigger payloads", () => {
   assert.deepEqual(describeActivity({ event_type: "label_added", change_data: { name: "Design" } }), { title: "Added label", detail: "Design" });
   assert.deepEqual(describeActivity({ event_type: "label_removed", change_data: { name: "Design" } }), { title: "Removed label", detail: "Design" });
   assert.equal(formatActivityTime("invalid"), "Unknown time");
+});
+
+test("deleting a member or label keeps tasks and clears only its own links", () => {
+  const workspace = { tasks: [task("a", "One"), task("b", "Two")], members, labels, assigneeLinks: assignments, labelLinks: taskLabels };
+  const withoutMember = removeMemberFromWorkspace(workspace, "m2");
+  assert.equal(withoutMember.tasks, workspace.tasks);
+  assert.deepEqual(withoutMember.members.map((row) => row.id), ["m1", "foreign"]);
+  assert.ok(withoutMember.assigneeLinks.every((link) => link.member_id !== "m2"));
+  assert.equal(withoutMember.assigneeLinks.length, 3);
+  assert.equal(withoutMember.labelLinks, taskLabels);
+  const withoutLabel = removeLabelFromWorkspace(workspace, "l2");
+  assert.deepEqual(withoutLabel.labelLinks.map((link) => link.label_id), ["l1", "foreign"]);
+  assert.equal(withoutLabel.assigneeLinks, assignments);
+});
+
+test("renamed catalog items are replaced and sorted", () => {
+  assert.deepEqual(replaceInCatalog([label("l1", "Bug"), label("l2", "Design")], label("l1", "Research")).map((row) => row.name), ["Design", "Research"]);
+  assert.equal(countTasksByCatalogItem(assignments, taskLabels).get("m2"), 2);
+  assert.equal(countTasksByCatalogItem(assignments, taskLabels).get("l1"), 1);
+});
+
+test("recent times are relative and older times show the date", () => {
+  const now = new Date("2026-12-28T12:00:00Z");
+  const ago = (seconds) => formatRelativeTime(new Date(now.getTime() - seconds * 1000).toISOString(), now);
+  assert.equal(ago(-5), "Just now");
+  assert.equal(ago(59), "Just now");
+  assert.equal(ago(60), "1 minute ago");
+  assert.equal(ago(2 * 3600 + 1800), "2 hours ago");
+  assert.equal(ago(3 * 86400), "3 days ago");
+  assert.equal(ago(8 * 86400), formatActivityTime("2026-12-20T12:00:00Z"));
+  assert.equal(formatRelativeTime("invalid", now), "Unknown time");
 });

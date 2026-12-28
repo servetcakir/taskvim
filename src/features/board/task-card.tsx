@@ -7,12 +7,11 @@ import { AvatarStack } from "@/components/ui/member-avatar";
 import { LabelChip } from "@/components/ui/label-chip";
 import type { TaskRelationships } from "@/lib/domain/workspace";
 import type { Task } from "@/types/database";
-import { TaskActions } from "./task-actions";
 
 const priorityStyle = {
-  low: { icon: ArrowDown, className: "text-slate-500 bg-slate-100" },
-  normal: { icon: ArrowRight, className: "text-slate-600 bg-slate-100" },
-  high: { icon: ArrowUp, className: "text-red-700 bg-red-50" },
+  low: { icon: ArrowDown, className: "text-muted bg-subtle" },
+  normal: { icon: ArrowRight, className: "text-muted bg-subtle" },
+  high: { icon: ArrowUp, className: "text-danger bg-danger-soft" },
 };
 
 export function TaskCardContent({ task, today, relationships }: { task: Task; today: Date; relationships: TaskRelationships }) {
@@ -41,18 +40,18 @@ export function TaskCardContent({ task, today, relationships }: { task: Task; to
   );
 }
 
-export function TaskCard({ task, today, pending, onOpen, onDelete, relationships }: { task: Task; today: Date; pending: boolean; relationships: TaskRelationships; onOpen: () => void; onDelete: () => void }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { status: task.status, title: task.title }, disabled: pending });
+export function TaskCard({ task, today, pending, onOpen, relationships }: { task: Task; today: Date; pending: boolean; relationships: TaskRelationships; onOpen: () => void }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: task.id, data: { status: task.status, title: task.title }, disabled: pending });
+  const { onKeyDown, ...pointerListeners } = listeners ?? {};
 
   return (
-    <article ref={setNodeRef} className={`group relative flex min-w-0 items-start gap-1 rounded-xl border border-line bg-surface shadow-[0_2px_4px_rgba(32,38,49,0.025)] transition-[border-color,box-shadow,opacity] ${isDragging ? "opacity-30" : "hover:border-accent/35 hover:shadow-[0_4px_14px_rgba(32,38,49,0.07)]"}`}>
-      <button type="button" onClick={onOpen} disabled={pending} aria-label={`Open task: ${task.title}`} className="min-w-0 flex-1 rounded-l-xl p-3.5 text-left focus-visible:!outline-offset-[-2px] disabled:cursor-wait"><TaskCardContent task={task} today={today} relationships={relationships} /></button>
+    <article ref={setNodeRef} {...pointerListeners} className={`group relative flex select-none touch-manipulation [-webkit-touch-callout:none] ${pending ? "" : "cursor-grab"} min-w-0 items-start gap-1 rounded-xl border border-line bg-surface shadow-[0_2px_4px_rgba(32,38,49,0.025)] transition-[border-color,box-shadow,opacity] ${isDragging ? "opacity-30" : "hover:border-accent/35 hover:shadow-[0_4px_14px_rgba(32,38,49,0.07)]"}`}>
+      <button type="button" onClick={onOpen} disabled={pending} aria-label={`Open task: ${task.title}`} className="min-w-0 flex-1 cursor-[inherit] rounded-l-xl p-3.5 text-left focus-visible:!outline-offset-[-2px] disabled:cursor-wait"><TaskCardContent task={task} today={today} relationships={relationships} /></button>
       {pending ? (
         <div aria-label="Saving task" className="mr-2 mt-3.5 p-1 text-muted"><LoaderCircle size={15} className="animate-spin" /></div>
       ) : (
-        <div className="mr-2 mt-2.5 flex flex-col items-center gap-0.5">
-          <TaskActions title={task.title} onDelete={onDelete} />
-          <button {...attributes} {...listeners} type="button" aria-label={`Move task: ${task.title}`} title="Drag to move task" className="touch-none cursor-grab rounded-md p-1.5 text-slate-400 transition-colors hover:bg-accent/10 hover:text-accent active:cursor-grabbing"><GripVertical size={15} /></button>
+        <div className="mr-2 mt-2.5">
+          <button ref={setActivatorNodeRef} {...attributes} onKeyDown={(event) => onKeyDown?.(event)} type="button" aria-label={`Move task: ${task.title}`} title="Drag to move task" className="touch-none cursor-grab rounded-md p-1.5 text-muted transition-colors hover:bg-accent/10 hover:text-accent active:cursor-grabbing"><GripVertical size={15} /></button>
         </div>
       )}
     </article>

@@ -83,7 +83,7 @@ export function ProfileDialog({ profile, onSave, onClose }: {
             <div className="flex flex-wrap gap-2">
               {identityColors.map((entry) => <label key={entry.value} title={entry.name} className="relative cursor-pointer">
                 <input type="radio" name="profile-color" aria-label={entry.name} checked={draft.color.toUpperCase() === entry.value} onChange={() => setDraft((current) => ({ ...current, color: entry.value }))} className="peer sr-only" />
-                <span className="flex size-8 items-center justify-center rounded-full border-2 border-white ring-1 ring-transparent transition peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent motion-safe:hover:scale-110" style={{ backgroundColor: entry.value }}>{draft.color.toUpperCase() === entry.value && <Check size={15} className="text-white" />}</span>
+                <span className="flex size-8 items-center justify-center rounded-full border-2 border-surface ring-1 ring-transparent transition peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent motion-safe:hover:scale-110" style={{ backgroundColor: entry.value }}>{draft.color.toUpperCase() === entry.value && <Check size={15} className="text-white" />}</span>
               </label>)}
             </div>
           </fieldset>

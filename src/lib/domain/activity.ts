@@ -31,6 +31,17 @@ export function describeActivity(activity: Pick<TaskActivity, "event_type" | "ch
   }
 }
 
+export function formatRelativeTime(timestamp: string, now = new Date()) {
+  const seconds = Math.floor((now.getTime() - new Date(timestamp).getTime()) / 1000);
+  if (!Number.isFinite(seconds)) return "Unknown time";
+  if (seconds < 60) return "Just now";
+  const format = new Intl.RelativeTimeFormat("en-US", { numeric: "always" });
+  if (seconds < 3600) return format.format(-Math.floor(seconds / 60), "minute");
+  if (seconds < 86_400) return format.format(-Math.floor(seconds / 3600), "hour");
+  if (seconds < 604_800) return format.format(-Math.floor(seconds / 86_400), "day");
+  return formatActivityTime(timestamp);
+}
+
 export function formatActivityTime(timestamp: string) {
   const date = new Date(timestamp);
   if (!Number.isFinite(date.getTime())) return "Unknown time";

@@ -3,7 +3,49 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
+  color-scheme: only light;
+  --canvas: 247 248 250;
+  --surface: 255 255 255;
+  --column: 238 241 245;
+  --raised: 255 255 255;
+  --subtle: 241 245 249;
+  --ink: 32 38 49;
+  --muted: 105 115 134;
+  --line: 225 229 235;
+  --line-strong: 203 213 225;
+  --accent: 73 105 206;
+  --accent-fill: 73 105 206;
+  --accent-hover: 61 89 181;
+  --success: 39 131 97;
+  --warning: 154 99 27;
+  --danger: 185 74 74;
+  --danger-fill: 185 74 74;
+  --danger-hover: 185 28 28;
+  --danger-soft: 254 242 242;
+  --danger-line: 254 202 202;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: 22 24 29;
+  --surface: 30 33 40;
+  --column: 26 28 34;
+  --raised: 43 47 57;
+  --subtle: 46 51 62;
+  --ink: 231 234 240;
+  --muted: 160 168 182;
+  --line: 52 57 68;
+  --line-strong: 82 90 106;
+  --accent: 147 169 246;
+  --accent-fill: 73 105 206;
+  --accent-hover: 61 89 181;
+  --success: 96 194 154;
+  --warning: 227 181 108;
+  --danger: 242 140 140;
+  --danger-fill: 185 74 74;
+  --danger-hover: 160 52 52;
+  --danger-soft: 62 36 41;
+  --danger-line: 112 58 64;
 }
 
 * {
@@ -13,8 +55,8 @@
 body {
   min-height: 100dvh;
   margin: 0;
-  background: #f7f8fa;
-  color: #202631;
+  background: rgb(var(--canvas));
+  color: rgb(var(--ink));
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
@@ -22,13 +64,13 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #4969ce;
+  outline: 2px solid rgb(var(--accent));
   outline-offset: 3px;
 }
 
 ::selection {
-  color: #202631;
-  background: #dce5ff;
+  color: rgb(var(--ink));
+  background: rgb(var(--accent) / 0.25);
 }
 
 .task-editor::backdrop {
@@ -38,11 +80,11 @@ body {
 
 @layer components {
   .primary-button {
-    @apply inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-[background-color,box-shadow,transform] hover:bg-accent-hover hover:shadow-md active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-accent-fill px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-[background-color,box-shadow,transform] hover:bg-accent-hover hover:shadow-md active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
 
   .secondary-button {
-    @apply inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm font-medium text-muted transition-[background-color,border-color,color,box-shadow,transform] hover:border-slate-300 hover:bg-white hover:text-ink hover:shadow-sm active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm font-medium text-muted transition-[background-color,border-color,color,box-shadow,transform] hover:border-line-strong hover:bg-raised hover:text-ink hover:shadow-sm active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
 
   .icon-button {
@@ -50,7 +92,7 @@ body {
   }
 
   .field-control {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-[border-color,box-shadow] hover:border-slate-300 focus:border-accent focus:ring-2 focus:ring-accent/10 disabled:opacity-60;
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-[border-color,box-shadow] hover:border-line-strong focus:border-accent focus:ring-2 focus:ring-accent/10 disabled:opacity-60;
   }
 
   .panel-dialog {
@@ -88,7 +130,7 @@ body {
 
 .board-scroller {
   scrollbar-width: thin;
-  scrollbar-color: #c5ccd6 transparent;
+  scrollbar-color: rgb(var(--line-strong)) transparent;
 }
 
 .board-grid {
@@ -134,10 +176,10 @@ body {
   margin: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid #e1e5eb;
+  border: 1px solid rgb(var(--line));
   border-radius: 12px;
-  background: #ffffff;
-  color: #202631;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
   box-shadow: 0 12px 36px rgba(32, 38, 49, 0.15), 0 2px 8px rgba(32, 38, 49, 0.06);
   scrollbar-width: thin;
 }

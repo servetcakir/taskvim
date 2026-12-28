@@ -32,7 +32,7 @@ export function TaskRelationshipsEditor({ members, labels, selected, pending, er
         {members.length ? <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-xl border border-line p-1.5">
           {members.map((member) => <label key={member.id} className={controlClass}>
             <span className="flex min-w-0 items-center gap-2"><MemberAvatar member={member} compact /><span className="truncate text-sm">{member.name}</span></span>
-            <span className="relative shrink-0"><input type="checkbox" aria-label={`Assign ${member.name}`} checked={memberIds.has(member.id)} disabled={pending} onChange={(event) => onToggleAssignee(member.id, event.target.checked)} className="peer sr-only" /><span className="flex size-5 items-center justify-center rounded-md border border-slate-300 bg-white transition peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">{memberIds.has(member.id) && <Check size={13} className="text-white" />}</span></span>
+            <span className="relative shrink-0"><input type="checkbox" aria-label={`Assign ${member.name}`} checked={memberIds.has(member.id)} disabled={pending} onChange={(event) => onToggleAssignee(member.id, event.target.checked)} className="peer sr-only" /><span className="flex size-5 items-center justify-center rounded-md border border-line-strong bg-raised transition peer-checked:border-accent peer-checked:bg-accent-fill peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">{memberIds.has(member.id) && <Check size={13} className="text-white" />}</span></span>
           </label>)}
         </div> : <p className="rounded-xl border border-dashed border-line px-3 py-3 text-xs text-muted">Add a team member to assign this task.</p>}
       </section>
@@ -41,11 +41,11 @@ export function TaskRelationshipsEditor({ members, labels, selected, pending, er
         {labels.length ? <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-xl border border-line p-1.5">
           {labels.map((label) => <label key={label.id} className={controlClass}>
             <span className="min-w-0"><LabelChip label={label} /></span>
-            <span className="relative shrink-0"><input type="checkbox" aria-label={`Add label ${label.name}`} checked={labelIds.has(label.id)} disabled={pending} onChange={(event) => onToggleLabel(label.id, event.target.checked)} className="peer sr-only" /><span className="flex size-5 items-center justify-center rounded-md border border-slate-300 bg-white transition peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">{labelIds.has(label.id) && <Check size={13} className="text-white" />}</span></span>
+            <span className="relative shrink-0"><input type="checkbox" aria-label={`Add label ${label.name}`} checked={labelIds.has(label.id)} disabled={pending} onChange={(event) => onToggleLabel(label.id, event.target.checked)} className="peer sr-only" /><span className="flex size-5 items-center justify-center rounded-md border border-line-strong bg-raised transition peer-checked:border-accent peer-checked:bg-accent-fill peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">{labelIds.has(label.id) && <Check size={13} className="text-white" />}</span></span>
           </label>)}
         </div> : <p className="rounded-xl border border-dashed border-line px-3 py-3 text-xs text-muted">Create a label to categorize this task.</p>}
       </section>
-      {error && <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-5 text-danger"><AlertCircle size={15} className="mt-0.5 shrink-0" />{error}</p>}
+      {error && <p role="alert" className="flex items-start gap-2 rounded-lg border border-danger-line bg-danger-soft p-3 text-xs leading-5 text-danger"><AlertCircle size={15} className="mt-0.5 shrink-0" />{error}</p>}
     </div>
   );
 }

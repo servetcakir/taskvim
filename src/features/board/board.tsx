@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTaskBoard } from "@/hooks/use-task-board";
 import { emptyTaskDraft, filterTasks, groupTasks, isTaskPriority, isTaskStatus, priorityLabels, statusDetails, summarizeTasks, taskPriorities, taskStatuses, toTaskDraft } from "@/lib/domain/tasks";
 import { CatalogDialog, type CatalogKind } from "@/features/workspace/catalog-dialog";
-import { buildRelationshipIndex, emptyRelationships } from "@/lib/domain/workspace";
+import { buildRelationshipIndex, countTasksByCatalogItem, emptyRelationships } from "@/lib/domain/workspace";
 import { StyledSelect } from "@/components/ui/styled-select";
 import { MemberAvatar } from "@/components/ui/member-avatar";
 import { TaskEditor } from "@/features/tasks/task-editor";
@@ -14,14 +14,16 @@ import { DeleteTaskDialog } from "@/features/tasks/delete-task-dialog";
 import type { GuestProfile } from "@/lib/domain/guest-profile";
 import type { Task, TaskPriority, TaskStatus } from "@/types/database";
 import { KanbanColumn } from "./kanban-column";
+import { SampleBoardPrompt } from "./sample-board-prompt";
 import { TaskCardContent } from "./task-card";
+import { TeamFilter } from "./team-filter";
 import { boardDragAnnouncements, boardDragInstructions, boardKeyboardCoordinates } from "./keyboard-drag";
 
 type EditorState = { mode: "create"; status: TaskStatus } | { mode: "edit"; task: Task };
 
 const primaryButton = "primary-button";
 const priorityIcons = { low: ArrowDown, normal: ArrowRight, high: ArrowUp };
-const priorityColors = { low: "text-slate-500", normal: "text-accent", high: "text-danger" };
+const priorityColors = { low: "text-muted", normal: "text-accent", high: "text-danger" };
 
 export function Board({ userId, profile }: { userId: string; profile: GuestProfile }) {
   const boardScroller = useRef<HTMLDivElement>(null);
@@ -50,6 +52,7 @@ export function Board({ userId, profile }: { userId: string; profile: GuestProfi
 
   const tasks = useMemo(() => board.state.status === "ready" ? board.state.tasks : [], [board.state]);
   const relationships = useMemo(() => board.state.status === "ready" ? buildRelationshipIndex(board.state.members, board.state.labels, board.state.assigneeLinks, board.state.labelLinks) : new Map(), [board.state]);
+  const taskCounts = useMemo(() => board.state.status === "ready" ? countTasksByCatalogItem(board.state.assigneeLinks, board.state.labelLinks) : new Map<string, number>(), [board.state]);
   const groups = useMemo(() => groupTasks(tasks), [tasks]);
   const filteredGroups = useMemo(() => groupTasks(filterTasks(tasks, { search, priority, assignee, label }, relationships)), [tasks, search, priority, assignee, label, relationships]);
   const stats = useMemo(() => summarizeTasks(tasks, today), [tasks, today]);
@@ -58,6 +61,12 @@ export function Board({ userId, profile }: { userId: string; profile: GuestProfi
 
   function openNew(status: TaskStatus = "todo") {
     setEditor({ mode: "create", status });
+  }
+
+  async function deleteCatalogItem(kind: CatalogKind, id: string) {
+    await (kind === "team" ? board.removeMember : board.removeLabel)(id);
+    if (kind === "team") setAssignee((current) => current === id ? "all" : current);
+    else setLabel((current) => current === id ? "all" : current);
   }
 
   function jumpToColumn(status: TaskStatus) {
@@ -94,6 +103,7 @@ export function Board({ userId, profile }: { userId: string; profile: GuestProfi
           <h1 className="text-[28px] font-semibold tracking-[-0.035em] sm:text-[32px]">Task board</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <TeamFilter members={board.state.members} selected={assignee} onSelect={setAssignee} onShowAll={() => setCatalog("team")} />
           <button type="button" onClick={() => setCatalog("team")} className="secondary-button"><UsersRound size={16} />Team</button>
           <button type="button" onClick={() => setCatalog("labels")} className="secondary-button"><Tags size={16} />Labels</button>
           <button ref={newTaskButton} type="button" onClick={() => openNew()} className={primaryButton}><Plus size={18} />New task</button>
@@ -111,7 +121,7 @@ export function Board({ userId, profile }: { userId: string; profile: GuestProfi
       <div className="mb-4 mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 sm:gap-2.5">
         <div className="relative w-full sm:min-w-[170px] sm:max-w-xs sm:flex-1">
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input type="search" aria-label="Search tasks" placeholder="Search tasks…" value={search} onChange={(event) => setSearch(event.target.value)} className="field-control !pl-9 placeholder:text-slate-400" />
+          <input type="search" aria-label="Search tasks" placeholder="Search tasks…" value={search} onChange={(event) => setSearch(event.target.value)} className="field-control !pl-9 placeholder:text-muted" />
         </div>
         <StyledSelect id="priority-filter" label="Filter by priority" value={priority} onChange={(next) => { if (next === "all" || isTaskPriority(next)) setPriority(next); }} className="!w-auto min-w-[140px] flex-1 sm:min-w-0 sm:flex-none"
           options={[{ value: "all", label: "All priorities", decoration: <ListFilter size={15} className="text-muted" /> }, ...taskPriorities.map((value) => { const Icon = priorityIcons[value]; return { value, label: `${priorityLabels[value]} priority`, decoration: <Icon size={15} className={priorityColors[value]} /> }; })]} />
@@ -122,28 +132,30 @@ export function Board({ userId, profile }: { userId: string; profile: GuestProfi
         {filtered && <button type="button" onClick={() => { setSearch(""); setPriority("all"); setAssignee("all"); setLabel("all"); }} className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-accent transition-colors hover:bg-accent/5"><X size={14} />Clear filters</button>}
         <div className="ml-auto hidden items-center gap-1.5 pr-2 text-xs text-muted xl:flex"><CircleHelp size={14} />Drag tasks to update their status</div>
       </div>
-      {board.moveFailure && <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-danger"><AlertCircle size={17} className="shrink-0" /><span className="flex-1">Could not move the task. The change was rolled back.</span><button type="button" className="font-semibold underline" onClick={() => { if (!board.moveFailure) return; const task = tasks.find((item) => item.id === board.moveFailure?.taskId); if (task && task.status !== board.moveFailure.status) void board.move(task, board.moveFailure.status); else board.dismissMoveFailure(); }}>Retry move</button><button type="button" aria-label="Dismiss move error" className="rounded p-1 hover:bg-red-100" onClick={board.dismissMoveFailure}><X size={15} /></button></div>}
-      {filtered && Object.values(filteredGroups).every((group) => !group.length) && <div role="status" className="mb-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm text-muted">No tasks match these filters. Clear or adjust the filters to see your tasks.</div>}
+      {tasks.length === 0 && <SampleBoardPrompt onLoad={board.loadSample} />}
+      {board.moveFailure && <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger"><AlertCircle size={17} className="shrink-0" /><span className="flex-1">Could not move the task. The change was rolled back.</span><button type="button" className="font-semibold underline" onClick={() => { if (!board.moveFailure) return; const task = tasks.find((item) => item.id === board.moveFailure?.taskId); if (task && task.status !== board.moveFailure.status) void board.move(task, board.moveFailure.status); else board.dismissMoveFailure(); }}>Retry move</button><button type="button" aria-label="Dismiss move error" className="rounded p-1 hover:bg-danger/10" onClick={board.dismissMoveFailure}><X size={15} /></button></div>}
+      {filtered && tasks.length > 0 && Object.values(filteredGroups).every((group) => !group.length) && <div role="status" className="mb-3 rounded-lg border border-line bg-surface px-4 py-3 text-sm text-muted">No tasks match these filters. Clear or adjust the filters to see your tasks.</div>}
       <nav aria-label="Jump to a board column" className="mb-3 flex gap-1 overflow-x-auto rounded-lg sm:gap-2 xl:hidden">
-        {taskStatuses.map((status) => <button key={status} type="button" aria-label={`Jump to ${statusDetails[status].label}`} onClick={() => jumpToColumn(status)} className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-muted transition-colors hover:bg-white hover:text-ink"><span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: statusDetails[status].color }} />{statusDetails[status].label}</button>)}
+        {taskStatuses.map((status) => <button key={status} type="button" aria-label={`Jump to ${statusDetails[status].label}`} onClick={() => jumpToColumn(status)} className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-muted transition-colors hover:bg-raised hover:text-ink"><span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: statusDetails[status].color }} />{statusDetails[status].label}</button>)}
       </nav>
       <DndContext sensors={sensors} accessibility={{ announcements: boardDragAnnouncements, screenReaderInstructions: boardDragInstructions }} collisionDetection={rectIntersection} onDragStart={dragStart} onDragCancel={() => setActiveId(null)} onDragEnd={dragEnd}>
         <div ref={boardScroller} className="board-scroller min-w-0 overflow-x-auto pb-3">
           <div className="board-grid grid min-h-[420px] items-stretch gap-3.5">
-            {taskStatuses.map((status) => <KanbanColumn key={status} status={status} tasks={filteredGroups[status]} totalCount={groups[status].length} today={today} pendingIds={board.pendingIds} relationships={relationships} filtered={filtered} onAdd={openNew} onOpen={(task) => setEditor({ mode: "edit", task })} onDelete={(task) => { setDeletionNotice(""); setDeleteTarget(task); }} />)}
+            {taskStatuses.map((status) => <KanbanColumn key={status} status={status} tasks={filteredGroups[status]} totalCount={groups[status].length} today={today} pendingIds={board.pendingIds} relationships={relationships} filtered={filtered} onAdd={openNew} onOpen={(task) => setEditor({ mode: "edit", task })} />)}
           </div>
         </div>
         <DragOverlay dropAnimation={null}>{activeTask && <div className="cursor-grabbing rounded-xl border border-accent/40 bg-surface p-3.5 shadow-lg"><TaskCardContent task={activeTask} today={today} relationships={relationships.get(activeTask.id) ?? emptyRelationships} /></div>}</DragOverlay>
       </DndContext>
       <div className="mt-3 text-[11px] leading-5 text-muted">Guest access is tied to this browser. Clearing site data may remove access to your workspace.</div>
       <span role="status" className="sr-only">{deletionNotice}</span>
-      {deleteTarget && <DeleteTaskDialog key={deleteTarget.id} task={deleteTarget} onCancel={() => setDeleteTarget(null)} onDelete={async () => {
+      {deleteTarget && <DeleteTaskDialog key={`delete-${deleteTarget.id}`} task={deleteTarget} onCancel={() => setDeleteTarget(null)} onDelete={async () => {
         await board.remove(deleteTarget.id);
         setDeleteTarget(null);
+        setEditor(null);
         setDeletionNotice(`Task deleted: ${deleteTarget.title}`);
         window.requestAnimationFrame(() => newTaskButton.current?.focus({ preventScroll: true }));
       }} />}
-      {editor && <TaskEditor key={editor.mode === "create" ? `new-${editor.status}` : editor.task.id} mode={editor.mode} initial={editor.mode === "create" ? emptyTaskDraft(editor.status) : toTaskDraft(editor.task)} onClose={() => setEditor(null)} onSave={editor.mode === "create" ? board.create : (draft) => board.edit(editor.task, draft)} details={editor.mode === "edit" ? {
+      {editor && <TaskEditor key={editor.mode === "create" ? `new-${editor.status}` : `edit-${editor.task.id}`} mode={editor.mode} initial={editor.mode === "create" ? emptyTaskDraft(editor.status) : toTaskDraft(editor.task)} onClose={() => setEditor(null)} onSave={editor.mode === "create" ? board.create : (draft) => board.edit(editor.task, draft)} details={editor.mode === "edit" ? {
         userId,
         profile,
         taskId: editor.task.id,
@@ -154,8 +166,9 @@ export function Board({ userId, profile }: { userId: string; profile: GuestProfi
         onToggleAssignee: (id, selected) => board.toggleAssignee(editor.task.id, id, selected),
         onToggleLabel: (id, selected) => board.toggleLabel(editor.task.id, id, selected),
         onManage: setCatalog,
+        onDelete: () => { setDeletionNotice(""); setDeleteTarget(tasks.find((task) => task.id === editor.task.id) ?? editor.task); },
       } : undefined} />}
-      {catalog && <CatalogDialog key={catalog} kind={catalog} members={board.state.members} labels={board.state.labels} onCreate={catalog === "team" ? board.addMember : board.addLabel} onClose={() => setCatalog(null)} />}
+      {catalog && <CatalogDialog key={`catalog-${catalog}`} kind={catalog} members={board.state.members} labels={board.state.labels} taskCounts={taskCounts} onUpdate={catalog === "team" ? board.editMember : board.editLabel} onDelete={(id) => deleteCatalogItem(catalog, id)} onCreate={catalog === "team" ? board.addMember : board.addLabel} onClose={() => setCatalog(null)} />}
     </main>
   );
 }

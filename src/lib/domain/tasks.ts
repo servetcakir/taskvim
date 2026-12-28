@@ -67,6 +67,10 @@ export function isSupportedCalendarDate(date: Date) {
   return Number.isFinite(date.getTime()) && date.getFullYear() >= 1 && date.getFullYear() <= 9999;
 }
 
+export function hasDraftChanges(initial: TaskDraft, draft: TaskDraft) {
+  return initial.title !== draft.title || initial.description !== draft.description || initial.status !== draft.status || initial.priority !== draft.priority || initial.due_date !== draft.due_date;
+}
+
 export function normalizeTaskDraft(draft: TaskDraft): TaskDraft {
   const title = draft.title.trim();
   if (!title || title.length > 160) throw new Error("Enter a title between 1 and 160 characters.");

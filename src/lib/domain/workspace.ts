@@ -32,6 +32,32 @@ export function removeTaskFromWorkspace(workspace: WorkspaceData, taskId: string
   };
 }
 
+export function removeMemberFromWorkspace(workspace: WorkspaceData, memberId: string): WorkspaceData {
+  return {
+    ...workspace,
+    members: workspace.members.filter((member) => member.id !== memberId),
+    assigneeLinks: workspace.assigneeLinks.filter((link) => link.member_id !== memberId),
+  };
+}
+
+export function removeLabelFromWorkspace(workspace: WorkspaceData, labelId: string): WorkspaceData {
+  return {
+    ...workspace,
+    labels: workspace.labels.filter((label) => label.id !== labelId),
+    labelLinks: workspace.labelLinks.filter((link) => link.label_id !== labelId),
+  };
+}
+
+export function countTasksByCatalogItem(assigneeLinks: readonly TaskAssignee[], labelLinks: readonly TaskLabel[]): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const id of [...assigneeLinks.map((link) => link.member_id), ...labelLinks.map((link) => link.label_id)]) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts;
+}
+
+export function replaceInCatalog<T extends { id: string; name: string }>(items: readonly T[], replacement: T): T[] {
+  return items.map((item) => item.id === replacement.id ? replacement : item).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function normalizeCatalogName(name: string, maxLength: number) {
   const normalized = name.trim();
   if (!normalized || normalized.length > maxLength) throw new Error(`Enter a name between 1 and ${maxLength} characters.`);

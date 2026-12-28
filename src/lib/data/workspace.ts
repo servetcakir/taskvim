@@ -33,6 +33,33 @@ export async function createLabel(name: string, color: string): Promise<Label> {
   return data;
 }
 
+export async function updateMember(userId: string, memberId: string, name: string, color: string): Promise<TeamMember> {
+  const { data, error } = await getSupabaseClient().from("team_members")
+    .update({ name: normalizeCatalogName(name, 80), avatar_color: normalizeColor(color) }).eq("id", memberId).eq("user_id", userId).select("*").single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteMember(userId: string, memberId: string): Promise<void> {
+  const { error } = await getSupabaseClient().from("team_members").delete().eq("id", memberId).eq("user_id", userId).select("id").single();
+  if (error) throw error;
+}
+
+export async function updateLabel(userId: string, labelId: string, name: string, color: string): Promise<Label> {
+  const { data, error } = await getSupabaseClient().from("labels")
+    .update({ name: normalizeCatalogName(name, 40), color: normalizeColor(color) }).eq("id", labelId).eq("user_id", userId).select("*").single();
+  if (error) {
+    if (error.code === "23505") throw new Error("A label with that name already exists.");
+    throw error;
+  }
+  return data;
+}
+
+export async function deleteLabel(userId: string, labelId: string): Promise<void> {
+  const { error } = await getSupabaseClient().from("labels").delete().eq("id", labelId).eq("user_id", userId).select("id").single();
+  if (error) throw error;
+}
+
 export async function addAssignee(userId: string, taskId: string, memberId: string): Promise<TaskAssignee> {
   const client = getSupabaseClient();
   const { data, error } = await client.from("task_assignees").insert({ task_id: taskId, member_id: memberId }).select("*").single();

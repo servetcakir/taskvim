@@ -1,25 +1,30 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, Check, LoaderCircle, Plus, Tags, UsersRound, X } from "lucide-react";
+import { AlertCircle, LoaderCircle, Plus, Tags, UsersRound, X } from "lucide-react";
 import { identityColors, normalizeCatalogName, normalizeColor } from "@/lib/domain/workspace";
+import { ColorPicker } from "@/components/ui/color-picker";
 import { LabelChip } from "@/components/ui/label-chip";
 import { MemberAvatar } from "@/components/ui/member-avatar";
 import type { Label, TeamMember } from "@/types/database";
+import { CatalogRow } from "./catalog-row";
 
 export type CatalogKind = "team" | "labels";
 
-export function CatalogDialog({ kind, members, labels, onCreate, onClose }: {
+export function CatalogDialog({ kind, members, labels, taskCounts, onCreate, onUpdate, onDelete, onClose }: {
   kind: CatalogKind;
   members: TeamMember[];
   labels: Label[];
   onCreate: (name: string, color: string) => Promise<unknown>;
+  taskCounts: ReadonlyMap<string, number>;
+  onUpdate: (id: string, name: string, color: string) => Promise<unknown>;
+  onDelete: (id: string) => Promise<unknown>;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const nameId = useId();
-  const colorGroupId = useId();
+  const listHeading = useRef<HTMLHeadingElement>(null);
   const savingRef = useRef(false);
   const [name, setName] = useState("");
   const [color, setColor] = useState<string>(identityColors[0].value);
@@ -27,7 +32,8 @@ export function CatalogDialog({ kind, members, labels, onCreate, onClose }: {
   const [error, setError] = useState<string | null>(null);
   const isTeam = kind === "team";
   const maxLength = isTeam ? 80 : 40;
-  const items = isTeam ? members : labels;
+  const colorLegend = isTeam ? "Avatar color" : "Label color";
+  const items: readonly (TeamMember | Label)[] = isTeam ? members : labels;
   const Icon = isTeam ? UsersRound : Tags;
 
   useEffect(() => {
@@ -36,12 +42,16 @@ export function CatalogDialog({ kind, members, labels, onCreate, onClose }: {
     return () => { current?.close(); };
   }, []);
 
+  function changeSaving(value: boolean) {
+    savingRef.current = value;
+    setSaving(value);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (savingRef.current) return;
     setError(null);
-    savingRef.current = true;
-    setSaving(true);
+    changeSaving(true);
     try {
       await onCreate(normalizeCatalogName(name, maxLength), normalizeColor(color));
       setName("");
@@ -49,8 +59,7 @@ export function CatalogDialog({ kind, members, labels, onCreate, onClose }: {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Could not create the ${isTeam ? "member" : "label"}. Please try again.`);
     } finally {
-      savingRef.current = false;
-      setSaving(false);
+      changeSaving(false);
     }
   }
 
@@ -72,26 +81,19 @@ export function CatalogDialog({ kind, members, labels, onCreate, onClose }: {
               <label htmlFor={nameId} className="block text-sm font-medium">{isTeam ? "Member name" : "Label name"}</label>
               <input id={nameId} autoFocus required maxLength={maxLength} value={name} onChange={(event) => setName(event.target.value)} placeholder={isTeam ? "e.g. Alex Morgan" : "e.g. Design"} disabled={saving} className="field-control" />
             </div>
-            <fieldset className="space-y-2" disabled={saving}>
-              <legend className="text-sm font-medium">{isTeam ? "Avatar color" : "Label color"}</legend>
-              <div className="flex flex-wrap items-center gap-2">
-                {identityColors.map((entry) => <label key={entry.value} title={entry.name} className="relative cursor-pointer">
-                  <input type="radio" name={colorGroupId} value={entry.value} checked={color.toUpperCase() === entry.value.toUpperCase()} onChange={() => setColor(entry.value)} className="peer sr-only" aria-label={entry.name} />
-                  <span className="flex size-7 items-center justify-center rounded-full border-2 border-white ring-1 ring-transparent transition peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent motion-safe:hover:scale-110" style={{ backgroundColor: entry.value }}>{color.toUpperCase() === entry.value.toUpperCase() && <Check size={14} className="text-white drop-shadow" />}</span>
-                </label>)}
-                <label className="relative flex size-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-line bg-white" title="Custom color">
-                  <Plus size={15} aria-hidden="true" className="text-muted" />
-                  <input type="color" aria-label="Custom color" value={color} onChange={(event) => setColor(event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-                </label>
-              </div>
-            </fieldset>
+            <ColorPicker legend={colorLegend} color={color} disabled={saving} onChange={setColor} />
             {error && <p role="alert" className="flex items-start gap-2 text-xs leading-5 text-danger"><AlertCircle className="mt-0.5 shrink-0" size={15} />{error}</p>}
             <button type="submit" disabled={saving} className="primary-button w-full">{saving ? <LoaderCircle className="animate-spin" size={16} /> : <Plus size={16} />}{saving ? "Adding…" : isTeam ? "Add member" : "Create label"}</button>
           </form>
-          <div className="mt-6 flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{isTeam ? "Your team" : "Your labels"}</h3><span className="text-xs tabular-nums text-muted">{items.length}</span></div>
+          <div className="mt-6 flex items-center justify-between gap-2"><h3 ref={listHeading} tabIndex={-1} className="text-sm font-semibold outline-none">{isTeam ? "Your team" : "Your labels"}</h3><span className="text-xs tabular-nums text-muted">{items.length}</span></div>
           {items.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-line p-4 text-center text-xs leading-5 text-muted">{isTeam ? "No team members yet. Add your first member above." : "No labels yet. Create your first label above."}</p> : (
-            <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-white">
-              {isTeam ? members.map((member) => <li key={member.id} className="flex items-center gap-2.5 px-3 py-2"><MemberAvatar member={member} /><span className="min-w-0 break-words text-sm font-medium">{member.name}</span></li>) : labels.map((label) => <li key={label.id} className="flex items-center gap-2 px-3 py-3"><LabelChip label={label} /></li>)}
+            <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-raised">
+              {items.map((item) => {
+                const itemColor = "avatar_color" in item ? item.avatar_color : item.color;
+                return <CatalogRow key={item.id} name={item.name} color={itemColor} colorLegend={colorLegend} maxLength={maxLength} taskCount={taskCounts.get(item.id) ?? 0} busy={saving} onBusyChange={changeSaving} onUpdate={(nextName, nextColor) => onUpdate(item.id, nextName, nextColor)} onDelete={async () => { await onDelete(item.id); listHeading.current?.focus(); }}>
+                  {"avatar_color" in item ? <><MemberAvatar member={item} /><span className="min-w-0 break-words text-sm font-medium">{item.name}</span></> : <LabelChip label={item} />}
+                </CatalogRow>;
+              })}
             </ul>
           )}
         </div>
